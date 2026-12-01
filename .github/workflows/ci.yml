@@ -30,7 +30,12 @@ jobs:
       - name: Install workspace dependencies
         run: npm install --no-audit --no-fund
       - name: Validate repository shell scripts
-        run: bash -n .github/scripts/push-and-protect.sh
+        run: |
+          bash -n .github/scripts/push-and-protect.sh .github/scripts/protect-branches.sh
+          if grep -En 'git[[:space:]]+push|--method[[:space:]]+(PUT|POST|DELETE)|/collaborators/' .github/scripts/push-and-protect.sh .github/scripts/protect-branches.sh; then
+            echo "Unexpected privileged repository mutation in a legacy script." >&2
+            exit 1
+          fi
       - name: Lint frontend
         run: npm run lint --workspace @pixelcartel/frontend
       - name: Lint backend
