@@ -5,82 +5,78 @@ on:
     branches:
       - main
       - develop
+      - work
   push:
     branches:
+      - main
       - develop
+      - work
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 jobs:
-  # ────────────────────────────────────────────────────────────
   lint:
     name: 🔍 Lint
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-
-      - name: Setup Node
-        uses: actions/setup-node@v4
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
         with:
-          node-version: '20'
-          cache: 'npm'
-        continue-on-error: true   # skip gracefully until package.json exists
+          node-version: 22
+      - name: Install workspace dependencies
+        run: npm install --no-audit --no-fund
+      - name: Validate repository shell scripts
+        run: |
+          bash -n .github/scripts/push-and-protect.sh .github/scripts/protect-branches.sh
+          if grep -En 'git[[:space:]]+push|--method[[:space:]]+(PUT|POST|DELETE)|/collaborators/' .github/scripts/push-and-protect.sh .github/scripts/protect-branches.sh; then
+            echo "Unexpected privileged repository mutation in a legacy script." >&2
+            exit 1
+          fi
+      - name: Lint frontend
+        run: npm run lint --workspace @pixelcartel/frontend
+      - name: Lint backend
+        run: npm run lint --workspace @pixelcartel/backend
 
-      - name: Install deps
-        run: npm ci --if-present
-        continue-on-error: true
-
-      - name: Run ESLint
-        run: npm run lint --if-present
-        continue-on-error: true
-
-  # ────────────────────────────────────────────────────────────
   test:
     name: 🧪 Test
     runs-on: ubuntu-latest
-    needs: lint
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-
-      - name: Setup Node
-        uses: actions/setup-node@v4
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
         with:
-          node-version: '20'
-          cache: 'npm'
-        continue-on-error: true
+          node-version: 22
+      - name: Install workspace dependencies
+        run: npm install --no-audit --no-fund
+      - name: Test frontend
+        run: npm run test --workspace @pixelcartel/frontend
+      - name: Test backend
+        run: npm run test --workspace @pixelcartel/backend
 
-      - name: Install deps
-        run: npm ci --if-present
-        continue-on-error: true
-
-      - name: Run tests
-        run: npm test --if-present
-        continue-on-error: true
-
-  # ────────────────────────────────────────────────────────────
   build:
     name: 🏗️ Build
     runs-on: ubuntu-latest
-    needs: test
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-
-      - name: Setup Node
-        uses: actions/setup-node@v4
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
         with:
-          node-version: '20'
-          cache: 'npm'
-        continue-on-error: true
-
-      - name: Install deps
-        run: npm ci --if-present
-        continue-on-error: true
-
-      - name: Build
-        run: npm run build --if-present
-        continue-on-error: true
-
-      - name: ✅ CI passed
-        run: echo "All checks complete — safe to merge."
+          node-version: 22
+      - name: Install workspace dependencies
+        run: npm install --no-audit --no-fund
+      - name: Build frontend
+        run: npm run build --workspace @pixelcartel/frontend
+      - name: Build backend
+        run: npm run build --workspace @pixelcartel/backend

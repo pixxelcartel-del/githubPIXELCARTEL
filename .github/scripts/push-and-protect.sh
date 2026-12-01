@@ -1,111 +1,57 @@
 #!/usr/bin/env bash
-# push-and-protect.sh
-# Run this ONCE when git push access is confirmed.
-# Works from: local Windows (PowerShell/WSL) OR VPS (LUNA) with correct credentials.
+# Legacy entrypoint retained for compatibility.
+# This script is intentionally READ-ONLY: it never pushes branches, changes
+# branch protection, or grants collaborator permissions.
 #
 # Usage:
 #   bash .github/scripts/push-and-protect.sh
 #
-# Requirements:
-#   - gh CLI authenticated as pixxelcartel-del OR a collaborator with Write access
-#   - git remote set to https://github.com/pixxelcartel-del/githubPIXELCARTEL.git
+# Use reviewed pull requests for branch synchronization. Manage repository
+# access separately through an explicit owner-reviewed access-control change.
 
-set -e
+set -euo pipefail
 
 REPO="pixxelcartel-del/githubPIXELCARTEL"
 
-echo "🚀 PixelCartel — Push & Protect"
-echo ""
-
-# ── Verify auth ───────────────────────────────────────────────
-echo "1. Checking gh auth..."
-VIEWER=$(gh api /repos/$REPO --jq '.permissions.push' 2>/dev/null || echo "false")
-if [ "$VIEWER" != "true" ]; then
-  echo "   ❌ Current gh account does NOT have push access to $REPO"
-  echo "   → Run: gh auth login"
-  echo "   → Or add your account as a collaborator at:"
-  echo "     https://github.com/$REPO/settings/access"
+if ! command -v gh >/dev/null 2>&1; then
+  echo "ERROR: GitHub CLI (gh) is required." >&2
   exit 1
 fi
-echo "   ✅ Push access confirmed"
-echo ""
 
-# ── Push branches ────────────────────────────────────────────
-echo "2. Pushing branches..."
-git push origin main && echo "   ✅ main"
-git push -u origin develop && echo "   ✅ develop"
-git push -u origin work && echo "   ✅ work"
-echo ""
+echo "PixelCartel — read-only branch protection audit"
+echo
 
-# ── Branch protection: main ──────────────────────────────────
-echo "3. Protecting main..."
-gh api \
-  --method PUT \
-  -H "Accept: application/vnd.github+json" \
-  "/repos/$REPO/branches/main/protection" \
-  --input - <<'EOF'
-{
-  "required_status_checks": {
-    "strict": true,
-    "contexts": ["🔍 Lint", "🧪 Test", "🏗️ Build"]
-  },
-  "enforce_admins": true,
-  "required_pull_request_reviews": {
-    "required_approving_review_count": 1,
-    "dismiss_stale_reviews": true,
-    "require_code_owner_reviews": true,
-    "require_last_push_approval": true
-  },
-  "restrictions": null,
-  "required_linear_history": true,
-  "allow_force_pushes": false,
-  "allow_deletions": false,
-  "required_conversation_resolution": true
-}
-EOF
-echo "   ✅ main: 1 review + CODEOWNERS + CI required, no force push"
-echo ""
+gh auth status
 
-# ── Branch protection: develop ───────────────────────────────
-echo "4. Protecting develop..."
-gh api \
-  --method PUT \
-  -H "Accept: application/vnd.github+json" \
-  "/repos/$REPO/branches/develop/protection" \
-  --input - <<'EOF'
-{
-  "required_status_checks": {
-    "strict": true,
-    "contexts": ["🔍 Lint"]
-  },
-  "enforce_admins": false,
-  "required_pull_request_reviews": {
-    "required_approving_review_count": 1,
-    "dismiss_stale_reviews": true,
-    "require_code_owner_reviews": false
-  },
-  "restrictions": null,
-  "allow_force_pushes": false,
-  "allow_deletions": false,
-  "required_conversation_resolution": true
-}
-EOF
-echo "   ✅ develop: 1 review + lint CI required, no force push"
-echo ""
+echo "Repository permissions:"
+gh api "/repos/$REPO" --jq '{
+  full_name,
+  default_branch,
+  permissions: {
+    pull: .permissions.pull,
+    push: .permissions.push,
+    admin: .permissions.admin
+  }
+}'
 
-# ── Add collaborators ─────────────────────────────────────────
-echo "5. Adding collaborators..."
-gh api --method PUT /repos/$REPO/collaborators/jonaqiprojections-PixC \
-  --field permission=push 2>/dev/null \
-  && echo "   ✅ jonaqiprojections-PixC: Write" \
-  || echo "   ⚠️  jonaqiprojections-PixC: already set or failed (check manually)"
+echo
+for branch in main develop work; do
+  echo "Branch: $branch"
+  if gh api "/repos/$REPO/branches/$branch/protection" --jq '{
+    required_status_checks: (.required_status_checks.contexts // []),
+    required_approvals: (.required_pull_request_reviews.required_approving_review_count // 0),
+    code_owner_reviews: (.required_pull_request_reviews.require_code_owner_reviews // false),
+    enforce_admins: (.enforce_admins.enabled // false),
+    allow_force_pushes: (.allow_force_pushes.enabled // false),
+    allow_deletions: (.allow_deletions.enabled // false)
+  }' 2>/dev/null; then
+    :
+  else
+    echo "  No readable protection rule (unprotected branch or insufficient permission)."
+  fi
+  echo
+done
 
-gh api --method PUT /repos/$REPO/collaborators/luxurioupotato \
-  --field permission=push 2>/dev/null \
-  && echo "   ✅ luxurioupotato: Write" \
-  || echo "   ⚠️  luxurioupotato: already set or failed (check manually)"
-echo ""
-
-echo "✅ Done. All branches pushed and protected."
-echo ""
-echo "Flow: work/* → PR to develop (1 review) → PR to main (1 review + CI + CODEOWNERS)"
+echo "READ-ONLY AUDIT COMPLETE."
+echo "No branches were pushed. No protection settings were changed."
+echo "No collaborator permissions were granted or modified."
