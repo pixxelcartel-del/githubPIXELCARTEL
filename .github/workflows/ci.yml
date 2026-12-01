@@ -4,13 +4,9 @@ on:
   pull_request:
     branches:
       - main
-      - develop
-      - work
   push:
     branches:
       - main
-      - develop
-      - work
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
