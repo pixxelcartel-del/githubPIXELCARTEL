@@ -29,6 +29,8 @@ jobs:
           node-version: 22
       - name: Install workspace dependencies
         run: npm install --no-audit --no-fund
+      - name: Validate repository shell scripts
+        run: bash -n .github/scripts/push-and-protect.sh
       - name: Lint frontend
         run: npm run lint --workspace @pixelcartel/frontend
       - name: Lint backend
