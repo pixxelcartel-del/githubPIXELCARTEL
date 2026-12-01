@@ -7,7 +7,8 @@ describe('Home page', () => {
   it('renders the marketplace identity and launch message', () => {
     const markup = renderToStaticMarkup(createElement(Home))
 
-    expect(markup).toMatch(/<h1[^>]*>PixelCartel<\\/h1>/)
+    expect(markup).toContain('<h1')
+    expect(markup).toContain('>PixelCartel</h1>')
     expect(markup).toContain('Pixel-art trading card marketplace — coming soon.')
   })
 })
