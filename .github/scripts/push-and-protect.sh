@@ -37,15 +37,15 @@ gh api "/repos/$REPO" --jq '{
 echo
 for branch in main develop work; do
   echo "Branch: $branch"
-  if protection="$(gh api "/repos/$REPO/branches/$branch/protection" 2>/dev/null)"; then
-    printf '%s\n' "$protection" | gh api --input - --jq '{
-      required_status_checks: (.required_status_checks.contexts // []),
-      required_approvals: (.required_pull_request_reviews.required_approving_review_count // 0),
-      code_owner_reviews: (.required_pull_request_reviews.require_code_owner_reviews // false),
-      enforce_admins: (.enforce_admins.enabled // false),
-      allow_force_pushes: (.allow_force_pushes.enabled // false),
-      allow_deletions: (.allow_deletions.enabled // false)
-    }'
+  if gh api "/repos/$REPO/branches/$branch/protection" --jq '{
+    required_status_checks: (.required_status_checks.contexts // []),
+    required_approvals: (.required_pull_request_reviews.required_approving_review_count // 0),
+    code_owner_reviews: (.required_pull_request_reviews.require_code_owner_reviews // false),
+    enforce_admins: (.enforce_admins.enabled // false),
+    allow_force_pushes: (.allow_force_pushes.enabled // false),
+    allow_deletions: (.allow_deletions.enabled // false)
+  }' 2>/dev/null; then
+    :
   else
     echo "  No readable protection rule (unprotected branch or insufficient permission)."
   fi
