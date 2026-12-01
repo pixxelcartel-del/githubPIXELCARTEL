@@ -28,7 +28,7 @@ describe('GET /health', () => {
 
   it('returns a healthy JSON response with an ISO timestamp', async () => {
     const response = await fetch(`${baseUrl}/health`)
-    const body = await response.json()
+    const body = (await response.json()) as { status: string; ts: string }
 
     expect(response.status).toBe(200)
     expect(response.headers.get('content-type')).toContain('application/json')
