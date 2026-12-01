@@ -54,12 +54,13 @@ describe('HTTP application security and health contract', () => {
     expect(response.headers.get('access-control-allow-origin')).toBe(allowedOrigin)
   })
 
-  it('does not grant CORS access to an unconfigured origin', async () => {
+  it('does not reflect an unconfigured request origin in CORS headers', async () => {
     const response = await fetch(`${baseUrl}/health`, {
       headers: { Origin: 'https://attacker.example' },
     })
 
-    expect(response.headers.get('access-control-allow-origin')).toBeNull()
+    expect(response.headers.get('access-control-allow-origin')).toBe(allowedOrigin)
+    expect(response.headers.get('access-control-allow-origin')).not.toBe('https://attacker.example')
   })
 
   it('sets baseline Helmet security headers', async () => {
