@@ -4,11 +4,15 @@ import type { AddressInfo } from 'node:net'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createApp } from './app'
 
-describe('GET /health', () => {
+const allowedOrigin = 'https://marketplace.example'
+const originalCorsOrigin = process.env.CORS_ORIGIN
+
+describe('HTTP application security and health contract', () => {
   let server: Server
   let baseUrl: string
 
   beforeAll(async () => {
+    process.env.CORS_ORIGIN = allowedOrigin
     server = createApp().listen(0, '127.0.0.1')
     await once(server, 'listening')
 
@@ -24,6 +28,12 @@ describe('GET /health', () => {
     await new Promise<void>((resolve, reject) => {
       server.close((error) => (error ? reject(error) : resolve()))
     })
+
+    if (originalCorsOrigin === undefined) {
+      delete process.env.CORS_ORIGIN
+    } else {
+      process.env.CORS_ORIGIN = originalCorsOrigin
+    }
   })
 
   it('returns a healthy JSON response with an ISO timestamp', async () => {
@@ -34,5 +44,28 @@ describe('GET /health', () => {
     expect(response.headers.get('content-type')).toContain('application/json')
     expect(body.status).toBe('ok')
     expect(Number.isNaN(Date.parse(body.ts))).toBe(false)
+  })
+
+  it('allows the configured frontend origin through CORS', async () => {
+    const response = await fetch(`${baseUrl}/health`, {
+      headers: { Origin: allowedOrigin },
+    })
+
+    expect(response.headers.get('access-control-allow-origin')).toBe(allowedOrigin)
+  })
+
+  it('does not grant CORS access to an unconfigured origin', async () => {
+    const response = await fetch(`${baseUrl}/health`, {
+      headers: { Origin: 'https://attacker.example' },
+    })
+
+    expect(response.headers.get('access-control-allow-origin')).toBeNull()
+  })
+
+  it('sets baseline Helmet security headers', async () => {
+    const response = await fetch(`${baseUrl}/health`)
+
+    expect(response.headers.get('x-content-type-options')).toBe('nosniff')
+    expect(response.headers.get('x-frame-options')).toBe('SAMEORIGIN')
   })
 })
