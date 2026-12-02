@@ -6,6 +6,7 @@ on:
       - main
       - develop
       - work
+      - fix/ci-fail-closed
   push:
     branches:
       - main
