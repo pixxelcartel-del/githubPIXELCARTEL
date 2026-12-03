@@ -25,4 +25,22 @@ describe('demo catalog filtering', () => {
     expect(results.map((listing) => listing.id)).toEqual(['mossbyte-familiar'])
     expect(noMatches).toEqual([])
   })
+
+  it('matches creator names', () => {
+    const results = filterDemoListings(demoListings, 'demo creator 03', 'All')
+
+    expect(results.map((listing) => listing.id)).toEqual(['starforge-relic'])
+  })
+
+  it('matches rarity labels', () => {
+    const results = filterDemoListings(demoListings, 'epic', 'All')
+
+    expect(results.map((listing) => listing.id)).toEqual(['starforge-relic'])
+  })
+
+  it('matches descriptive text', () => {
+    const results = filterDemoListings(demoListings, 'pocket-sized patch', 'All')
+
+    expect(results.map((listing) => listing.id)).toEqual(['mossbyte-familiar'])
+  })
 })
